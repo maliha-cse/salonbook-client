@@ -67,11 +67,11 @@ export default function AdminDashboard() {
 
   const user = session?.user as
     | {
-        name?: string;
-        email?: string;
-        image?: string | null;
-        phone?: string;
-      }
+      name?: string;
+      email?: string;
+      image?: string | null;
+      phone?: string;
+    }
     | undefined;
 
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -163,6 +163,25 @@ export default function AdminDashboard() {
       setProfileSaving(false);
     }
   };
+
+  // Dashboard Statistics
+  const activeServicesCount = services.filter(
+    (service) => service.status !== "inactive"
+  ).length;
+
+  const totalAppointmentsCount = appointments.length;
+
+  const pendingAppointmentsCount = appointments.filter(
+    (appointment) => appointment.status === "pending"
+  ).length;
+
+  const confirmedAppointmentsCount = appointments.filter(
+    (appointment) => appointment.status === "confirmed"
+  ).length;
+
+  const successfulPaymentsCount = appointments.filter(
+    (appointment) => appointment.paymentStatus === "paid"
+  ).length;
 
   // Fetch all services
   const fetchServices = useCallback(async () => {
@@ -499,6 +518,27 @@ export default function AdminDashboard() {
           Manage salon services and customer appointments.
         </p>
 
+        {/* Dashboard Statistics */}
+        <section className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {[
+            { label: "Active Services", value: activeServicesCount },
+            { label: "Total Appointments", value: totalAppointmentsCount },
+            { label: "Pending Appointments", value: pendingAppointmentsCount },
+            { label: "Confirmed Appointments", value: confirmedAppointmentsCount },
+            { label: "Successful Payments", value: successfulPaymentsCount },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+            >
+              <p className="text-sm text-gray-500">{item.label}</p>
+              <h3 className="mt-2 text-3xl font-bold text-gray-900">
+                {item.value}
+              </h3>
+            </div>
+          ))}
+        </section>
+
         {/* Admin Profile */}
         <section className="mt-8 rounded-2xl border border-[#eee4dd] bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -818,11 +858,10 @@ export default function AdminDashboard() {
                       </span>
 
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          service.status === "inactive"
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${service.status === "inactive"
                             ? "bg-gray-100 text-gray-600"
                             : "bg-green-100 text-green-700"
-                        }`}
+                          }`}
                       >
                         {service.status || "active"}
                       </span>
@@ -950,15 +989,14 @@ export default function AdminDashboard() {
                     </div>
 
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${
-                        appointment.status === "confirmed"
+                      className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${appointment.status === "confirmed"
                           ? "bg-green-100 text-green-700"
                           : appointment.status === "cancelled"
                             ? "bg-red-100 text-red-700"
                             : appointment.status === "completed"
                               ? "bg-blue-100 text-blue-700"
                               : "bg-yellow-100 text-yellow-700"
-                      }`}
+                        }`}
                     >
                       {appointment.status}
                     </span>
@@ -1039,21 +1077,21 @@ export default function AdminDashboard() {
 
                     {(appointment.status === "pending" ||
                       appointment.status === "confirmed") && (
-                      <button
-                        onClick={() =>
-                          handleAppointmentAction(
-                            appointment._id,
-                            "cancel"
-                          )
-                        }
-                        disabled={appointmentActionId === appointment._id}
-                        className="flex-1 rounded-lg border border-red-300 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-                      >
-                        {appointmentActionId === appointment._id
-                          ? "Updating..."
-                          : "Cancel Appointment"}
-                      </button>
-                    )}
+                        <button
+                          onClick={() =>
+                            handleAppointmentAction(
+                              appointment._id,
+                              "cancel"
+                            )
+                          }
+                          disabled={appointmentActionId === appointment._id}
+                          className="flex-1 rounded-lg border border-red-300 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          {appointmentActionId === appointment._id
+                            ? "Updating..."
+                            : "Cancel Appointment"}
+                        </button>
+                      )}
                   </div>
                 </article>
               ))}
