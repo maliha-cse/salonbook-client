@@ -572,8 +572,6 @@ export default function AdminDashboard() {
       setError("");
       setMessage("");
 
-      console.log("Customer Mongo ID:", customer._id);
-
       const response = await fetch(
         `${API_URL}/api/admin/services/${service._id}`,
         {

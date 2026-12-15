@@ -45,8 +45,8 @@ export default function GoogleCallbackPage() {
           return;
         }
 
-        const tokenResponse = await fetch(
-          "http://localhost:5000/api/token",
+       const tokenResponse = await fetch(
+  `${process.env.NEXT_PUBLIC_API_URL}/api/token`,
           {
             method: "POST",
             credentials: "include",

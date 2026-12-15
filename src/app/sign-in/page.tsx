@@ -59,7 +59,7 @@ export default function SignInPage() {
 
       // Generate JWT after successful sign in
       const tokenResponse = await fetch(
-        "http://localhost:5000/api/token",
+        `${process.env.NEXT_PUBLIC_API_URL}/api/token`,
         {
           method: "POST",
           credentials: "include",
@@ -103,7 +103,7 @@ export default function SignInPage() {
     try {
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "http://localhost:3000/auth/callback",
+        callbackURL: `${window.location.origin}/auth/callback`,
       });
 
       if (error) {
