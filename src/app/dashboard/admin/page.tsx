@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState, FormEvent } from "react";
@@ -44,6 +43,16 @@ type Appointment = {
   };
 };
 
+type Customer = {
+  _id: string;
+  name?: string;
+  email?: string;
+  image?: string;
+  phone?: string;
+  isBlocked?: boolean;
+  createdAt?: string;
+};
+
 type ProfileUpdateData = {
   name: string;
   image: string;
@@ -84,6 +93,10 @@ export default function AdminDashboard() {
 
   const [services, setServices] = useState<Service[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [customersLoading, setCustomersLoading] = useState(true);
+  const [customersError, setCustomersError] = useState("");
+  const [customerActionId, setCustomerActionId] = useState<string | null>(null);
 
   const [form, setForm] = useState<ServiceForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -313,10 +326,99 @@ export default function AdminDashboard() {
     }
   }, []);
 
+  // Fetch all customers for admin
+  const fetchCustomers = useCallback(async () => {
+    try {
+      setCustomersLoading(true);
+      setCustomersError("");
+
+      const token = getToken();
+
+      if (!token) {
+        throw new Error("Please sign in again. Authentication token not found.");
+      }
+
+      const response = await fetch(`${API_URL}/api/admin/users`, {
+        method: "GET",
+        credentials: "include",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to load customers.");
+      }
+
+      console.log("Customers API response:", data.customers);
+
+      setCustomers(data.customers || []);
+    } catch (err) {
+      setCustomersError(
+        err instanceof Error ? err.message : "Something went wrong."
+      );
+    } finally {
+      setCustomersLoading(false);
+    }
+  }, []);
+
+  // Block / Unblock customer
+  const handleCustomerStatus = async (
+    customer: Customer,
+    action: "block" | "unblock"
+  ) => {
+    const actionLabel = action === "block" ? "block" : "unblock";
+    const confirmed = window.confirm(
+      `Are you sure you want to ${actionLabel} ${customer.name || customer.email || "this customer"}?`
+    );
+
+    if (!confirmed) return;
+
+    const token = getToken();
+
+    if (!token) {
+      setCustomersError("Please sign in again. Authentication token not found.");
+      return;
+    }
+
+    try {
+      setCustomersError("");
+      setCustomerActionId(customer._id);
+
+      const response = await fetch(
+        `${API_URL}/api/admin/users/${encodeURIComponent(customer._id)}/${action}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || `Failed to ${actionLabel} customer.`);
+      }
+
+      await fetchCustomers();
+    } catch (err) {
+      setCustomersError(
+        err instanceof Error ? err.message : "Something went wrong."
+      );
+    } finally {
+      setCustomerActionId(null);
+    }
+  };
+
   useEffect(() => {
     fetchServices();
     fetchAppointments();
-  }, [fetchServices, fetchAppointments]);
+    fetchCustomers();
+  }, [fetchServices, fetchAppointments, fetchCustomers]);
 
   // Form input change
   const handleChange = (
@@ -469,6 +571,8 @@ export default function AdminDashboard() {
     try {
       setError("");
       setMessage("");
+
+      console.log("Customer Mongo ID:", customer._id);
 
       const response = await fetch(
         `${API_URL}/api/admin/services/${service._id}`,
@@ -1008,6 +1112,131 @@ export default function AdminDashboard() {
                   </div>
                 </article>
               ))}
+            </div>
+          )}
+        </section>
+
+        {/* Manage Customers */}
+        <section className="mt-16">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-semibold tracking-widest text-[#a97051]">
+                CUSTOMER MANAGEMENT
+              </p>
+              <h2 className="mt-2 text-2xl font-bold">Manage Users</h2>
+              <p className="mt-2 text-sm text-[#806d63]">
+                View customer accounts and manage their access.
+              </p>
+            </div>
+
+            <button
+              onClick={fetchCustomers}
+              disabled={customersLoading}
+              className="rounded-lg border border-[#9b6248] px-5 py-2 text-sm font-semibold text-[#9b6248] hover:bg-[#9b6248] hover:text-white disabled:opacity-50"
+            >
+              {customersLoading ? "Refreshing..." : "Refresh Users"}
+            </button>
+          </div>
+
+          {customersError && (
+            <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              {customersError}
+            </div>
+          )}
+
+          {customersLoading ? (
+            <div className="rounded-xl bg-white p-10 text-center text-gray-500">
+              Loading customers...
+            </div>
+          ) : customers.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#e7cfc5] bg-white p-12 text-center">
+              <p className="text-lg font-semibold text-[#34251f]">
+                No Customers Found
+              </p>
+              <p className="mt-2 text-sm text-gray-500">
+                Registered customer accounts will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-[#eee4dd] bg-white shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[650px] text-left">
+                  <thead className="bg-[#faf6f2] text-sm text-[#806d63]">
+                    <tr>
+                      <th className="px-5 py-4 font-semibold">Customer</th>
+                      <th className="px-5 py-4 font-semibold">Phone</th>
+                      <th className="px-5 py-4 font-semibold">Account Status</th>
+                      <th className="px-5 py-4 text-right font-semibold">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#eee4dd]">
+                    {customers.map((customer) => (
+                      <tr key={customer._id}>
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            {customer.image ? (
+                              <img
+                                src={customer.image}
+                                alt={customer.name || "Customer"}
+                                className="h-10 w-10 rounded-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f5e9e3] font-bold text-[#9b6248]">
+                                {customer.name?.charAt(0)?.toUpperCase() || "C"}
+                              </div>
+                            )}
+                            <div>
+                              <p className="font-semibold text-[#34251f]">
+                                {customer.name || "Customer"}
+                              </p>
+                              <p className="mt-1 text-sm text-gray-500">
+                                {customer.email || "Email unavailable"}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-5 py-4 text-sm text-gray-600">
+                          {customer.phone || "Not added"}
+                        </td>
+                        <td className="px-5 py-4">
+                          <span
+                            className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${customer.isBlocked
+                                ? "bg-red-100 text-red-700"
+                                : "bg-green-100 text-green-700"
+                              }`}
+                          >
+                            {customer.isBlocked ? "Blocked" : "Active"}
+                          </span>
+                        </td>
+                        <td className="px-5 py-4 text-right">
+                          <button
+                            onClick={() => {
+                              console.log("Clicked customer object:", customer);
+                              console.log("Clicked customer ID:", customer._id);
+
+                              handleCustomerStatus(
+                                customer,
+                                customer.isBlocked ? "unblock" : "block"
+                              );
+                            }}
+                            disabled={customerActionId === customer._id}
+                            className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${customer.isBlocked
+                                ? "bg-green-600 hover:bg-green-700"
+                                : "bg-red-600 hover:bg-red-700"
+                              }`}
+                          >
+                            {customerActionId === customer._id
+                              ? "Updating..."
+                              : customer.isBlocked
+                                ? "Unblock"
+                                : "Block"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </section>
