@@ -91,6 +91,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [appointmentsLoading, setAppointmentsLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [appointmentActionId, setAppointmentActionId] = useState<string | null>(
     null
   );
@@ -100,6 +101,73 @@ export default function AdminDashboard() {
   const [message, setMessage] = useState("");
 
   const getToken = () => sessionStorage.getItem("salonbook_token");
+
+  // Upload Service Image to ImgBB
+  const handleImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image file.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image size must be less than 5 MB.");
+      return;
+    }
+
+    const token = getToken();
+
+    if (!token) {
+      setError("Please sign in again.");
+      return;
+    }
+
+    try {
+      setUploadingImage(true);
+      setError("");
+      setMessage("");
+
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const response = await fetch(
+        `${API_URL}/api/admin/upload-image`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Image upload failed.");
+      }
+
+      setForm((prev) => ({
+        ...prev,
+        image: data.imageUrl,
+      }));
+
+      setMessage("Image uploaded successfully!");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Image upload failed."
+      );
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
+    }
+  };
 
   useEffect(() => {
     if (user) {
@@ -755,20 +823,44 @@ export default function AdminDashboard() {
               />
             </div>
 
+
             <div className="sm:col-span-2">
               <label className="mb-2 block text-sm font-semibold">
-                Image URL
+                Upload Service Image
               </label>
+
               <input
-                name="image"
-                type="url"
-                value={form.image}
-                onChange={handleChange}
-                required
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#9b6248]"
-                placeholder="https://example.com/image.jpg"
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                disabled={uploadingImage}
+                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#9b6248] disabled:opacity-60"
               />
+
+              {uploadingImage && (
+                <p className="mt-2 text-sm text-[#9b6248]">
+                  Uploading image...
+                </p>
+              )}
+
+              {form.image && (
+                <div className="mt-4">
+                  <p className="mb-2 text-sm font-semibold text-green-700">
+                    Image uploaded successfully!
+                  </p>
+                  <img
+                    src={form.image}
+                    alt="Service preview"
+                    className="h-40 w-40 rounded-xl border object-cover"
+                  />
+                </div>
+              )}
+
+              <p className="mt-2 text-xs text-gray-500">
+                Select an image from your device. Maximum size: 5 MB.
+              </p>
             </div>
+
 
             <div className="sm:col-span-2">
               <label className="mb-2 block text-sm font-semibold">
@@ -859,8 +951,8 @@ export default function AdminDashboard() {
 
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-semibold ${service.status === "inactive"
-                            ? "bg-gray-100 text-gray-600"
-                            : "bg-green-100 text-green-700"
+                          ? "bg-gray-100 text-gray-600"
+                          : "bg-green-100 text-green-700"
                           }`}
                       >
                         {service.status || "active"}
@@ -990,12 +1082,12 @@ export default function AdminDashboard() {
 
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${appointment.status === "confirmed"
-                          ? "bg-green-100 text-green-700"
-                          : appointment.status === "cancelled"
-                            ? "bg-red-100 text-red-700"
-                            : appointment.status === "completed"
-                              ? "bg-blue-100 text-blue-700"
-                              : "bg-yellow-100 text-yellow-700"
+                        ? "bg-green-100 text-green-700"
+                        : appointment.status === "cancelled"
+                          ? "bg-red-100 text-red-700"
+                          : appointment.status === "completed"
+                            ? "bg-blue-100 text-blue-700"
+                            : "bg-yellow-100 text-yellow-700"
                         }`}
                     >
                       {appointment.status}
